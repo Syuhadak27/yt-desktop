@@ -7,12 +7,9 @@ use crate::util::{
     apply_appearance_to, get_default_float, get_default_string, ns, set_default_float,
     set_default_string,
 };
-use cocoa::appkit::{
-    NSApp, NSBackingStoreBuffered, NSBezelStyle, NSButton, NSPoint, NSRect, NSSize, NSView,
-    NSWindow, NSWindowStyleMask,
-};
+use cocoa::appkit::{NSApp, NSBackingStoreBuffered, NSView, NSWindow, NSWindowStyleMask};
 use cocoa::base::{id, nil, selector, NO, YES};
-use cocoa::foundation::{NSAutoreleasePool, NSUserDefaults};
+use cocoa::foundation::{NSAutoreleasePool, NSPoint, NSRect, NSSize};
 use objc::{class, msg_send, sel, sel_impl};
 
 const WIDTH: f64 = 960.0;
@@ -50,22 +47,24 @@ unsafe fn button(
     tag: isize,
     enabled: bool,
 ) -> id {
-    let b = NSButton::alloc(nil).initWithFrame_(rect);
-    b.setTitle_(ns(title));
-    b.setBezelStyle_(NSBezelStyle::NSRoundedBezelStyle);
-    b.setTarget_(target);
-    b.setAction_(selector(action));
+    let b: id = msg_send![class!(NSButton), alloc];
+    let b: id = msg_send![b, initWithFrame: rect];
+    let _: () = msg_send![b, setTitle: ns(title)];
+    let _: () = msg_send![b, setBezelStyle: 1isize]; // NSBezelStyleRounded
+    let _: () = msg_send![b, setTarget: target];
+    let _: () = msg_send![b, setAction: selector(action)];
     let _: () = msg_send![b, setTag: tag];
     let _: () = msg_send![b, setEnabled: if enabled { YES } else { NO }];
     b.autorelease()
 }
 
 unsafe fn checkbox(rect: NSRect, title: &str, target: id, tag: isize, on: bool) -> id {
-    let b = NSButton::alloc(nil).initWithFrame_(rect);
-    b.setTitle_(ns(title));
-    b.setTarget_(target);
-    b.setAction_(selector("controlChanged:"));
-    let _: () = msg_send![b, setButtonType: 3isize];
+    let b: id = msg_send![class!(NSButton), alloc];
+    let b: id = msg_send![b, initWithFrame: rect];
+    let _: () = msg_send![b, setTitle: ns(title)];
+    let _: () = msg_send![b, setTarget: target];
+    let _: () = msg_send![b, setAction: selector("controlChanged:")];
+    let _: () = msg_send![b, setButtonType: 3isize]; // NSSwitchButton
     let _: () = msg_send![b, setTag: tag];
     let _: () = msg_send![b, setState: settings::checkbox_state(on)];
     b.autorelease()
@@ -111,6 +110,25 @@ unsafe fn slider(
     s.autorelease()
 }
 
+/// The window UI updates should target. `keyWindow` is nil while the app is
+/// still activating (for example inside `applicationDidFinishLaunching:`), so
+/// fall back to the main window and then to the first window we own.
+pub unsafe fn active_window() -> id {
+    let app = NSApp();
+    let mut window: id = msg_send![app, keyWindow];
+    if window.is_null() {
+        window = msg_send![app, mainWindow];
+    }
+    if window.is_null() {
+        let windows: id = msg_send![app, windows];
+        let count: usize = msg_send![windows, count];
+        if count > 0 {
+            window = msg_send![windows, objectAtIndex: 0usize];
+        }
+    }
+    window
+}
+
 unsafe fn find_view(window: id, tag: isize) -> id {
     if window.is_null() {
         return nil;
@@ -124,25 +142,25 @@ unsafe fn find_view(window: id, tag: isize) -> id {
 }
 
 pub unsafe fn set_status(text: &str) {
-    let view = find_view(msg_send![NSApp(), keyWindow], STATUS_TAG);
+    let view = find_view(active_window(), STATUS_TAG);
     if !view.is_null() {
         let _: () = msg_send![view, setStringValue: ns(text)];
     }
 }
 
 pub unsafe fn player_container() -> id {
-    find_view(msg_send![NSApp(), keyWindow], PLAYER_TAG)
+    find_view(active_window(), PLAYER_TAG)
 }
 
 pub unsafe fn set_time_label(text: &str) {
-    let view = find_view(msg_send![NSApp(), keyWindow], TIME_TAG);
+    let view = find_view(active_window(), TIME_TAG);
     if !view.is_null() {
         let _: () = msg_send![view, setStringValue: ns(text)];
     }
 }
 
 pub unsafe fn set_seek_value(value: f64, max: f64) {
-    let view = find_view(msg_send![NSApp(), keyWindow], SEEK_TAG);
+    let view = find_view(active_window(), SEEK_TAG);
     if !view.is_null() {
         if max > 0.0 {
             let _: () = msg_send![view, setMaxValue: max];
@@ -152,7 +170,7 @@ pub unsafe fn set_seek_value(value: f64, max: f64) {
 }
 
 pub unsafe fn selected_index() -> usize {
-    let view = find_view(msg_send![NSApp(), keyWindow], LIST_TAG);
+    let view = find_view(active_window(), LIST_TAG);
     if view.is_null() {
         return 0;
     }
@@ -161,7 +179,7 @@ pub unsafe fn selected_index() -> usize {
 }
 
 pub unsafe fn select_index(index: usize) {
-    let view = find_view(msg_send![NSApp(), keyWindow], LIST_TAG);
+    let view = find_view(active_window(), LIST_TAG);
     if !view.is_null() {
         let _: () = msg_send![view, selectItemAtIndex: index as isize];
     }
@@ -182,7 +200,7 @@ pub unsafe fn refresh_main(controller: id) {
         .map(|item| library.item_line(item))
         .collect();
 
-    let popup = find_view(msg_send![NSApp(), keyWindow], LIST_TAG);
+    let popup = find_view(active_window(), LIST_TAG);
     if !popup.is_null() {
         let _: () = msg_send![popup, removeAllItems];
         for line in &lines {
@@ -261,11 +279,14 @@ pub unsafe fn save_frame(window: id) {
     if !Preferences::load().remember_frame {
         return;
     }
+    // Store the *content* size: `saved_frame` feeds it back as a content rect,
+    // so saving the full frame would grow the window by a title bar per launch.
     let frame: NSRect = msg_send![window, frame];
+    let content: NSRect = msg_send![window, contentRectForFrameRect: frame];
     set_default_float("frame.window.x", frame.origin.x as f32);
     set_default_float("frame.window.y", frame.origin.y as f32);
-    set_default_float("frame.window.w", frame.size.width as f32);
-    set_default_float("frame.window.h", frame.size.height as f32);
+    set_default_float("frame.window.w", content.size.width as f32);
+    set_default_float("frame.window.h", content.size.height as f32);
 }
 
 pub unsafe fn make_main_window(controller: id) -> id {
@@ -621,7 +642,10 @@ pub unsafe fn show_about() {
     ));
     content.addSubview_(label(
         NSRect::new(NSPoint::new(20.0, 128.0), NSSize::new(340.0, 22.0)),
-        &format!("Version {} — macOS universal", env!("CARGO_PKG_VERSION")),
+        &format!(
+            "Version {} — macOS Ventura+ universal",
+            env!("CARGO_PKG_VERSION")
+        ),
         12.0,
         false,
     ));
@@ -649,6 +673,5 @@ pub unsafe fn window_will_close(window: id) {
             save_frame(window);
         }
     }
-    let defaults = NSUserDefaults::standardUserDefaults();
-    let _: () = msg_send![defaults, synchronize];
+    let _: () = msg_send![crate::util::defaults(), synchronize];
 }

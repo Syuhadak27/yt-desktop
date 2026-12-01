@@ -1,4 +1,4 @@
-# SyTube Desktop (Rust, macOS universal)
+# SyTube Desktop (Rust, macOS Ventura+ universal)
 
 A native macOS desktop shell derived from the **SyTube / NewTube** Android
 reference app in [`refrensi/`](refrensi/). The application is written in Rust
@@ -21,7 +21,7 @@ bash scripts/package_macos.sh
 # -> build/SyTubeDesktop.app, .zip, .dmg, checksums.txt
 ```
 
-CI does exactly this on `macos-14` (`.github/workflows/build.yml`), attaches
+CI does exactly this on `macos-14` with `MACOSX_DEPLOYMENT_TARGET=13.0` (macOS Ventura and newer, Intel and Apple Silicon) (`.github/workflows/build.yml`), attaches
 the archives to a GitHub Release when a `v*` tag is pushed, and publishes
 SHA-256 checksums. The `.app` receives an ad-hoc signature so it opens
 locally; Developer ID signing and notarization need Apple credentials and are

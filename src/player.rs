@@ -5,9 +5,9 @@
 //! external subtitle files and chapter/subtitle read-out.
 
 use crate::library::Subtitle;
-use cocoa::appkit::{NSPoint, NSRect, NSSize, NSView};
+use cocoa::appkit::NSView;
 use cocoa::base::{id, nil, NO, YES};
-use cocoa::foundation::{NSAutoreleasePool, NSString};
+use cocoa::foundation::{NSAutoreleasePool, NSPoint, NSRect, NSSize};
 use objc::{class, msg_send, sel, sel_impl, Encode, Encoding};
 
 /// CoreMedia time value. `{CMTime=qiIq}` is the Objective-C type encoding.

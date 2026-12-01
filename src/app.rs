@@ -9,9 +9,10 @@ use crate::util::{get_default_string, ns, set_default_string, string_from_ns};
 use crate::window;
 use cocoa::appkit::{
     NSApp, NSApplication, NSApplicationActivateIgnoringOtherApps,
-    NSApplicationActivationPolicyRegular, NSPoint, NSRect, NSRunningApplication, NSSize,
+    NSApplicationActivationPolicyRegular, NSRunningApplication,
 };
 use cocoa::base::{id, nil, selector, NO, YES};
+use cocoa::foundation::{NSPoint, NSRect, NSSize};
 use objc::declare::ClassDecl;
 use objc::runtime::{Object, Sel, BOOL};
 use objc::{class, msg_send, sel, sel_impl};
@@ -76,32 +77,31 @@ unsafe fn choose_file() -> Option<String> {
 }
 
 extern "C" fn did_finish_launching(this: &Object, _cmd: Sel, _notification: id) {
-unsafe {
-    let controller = controller_from(this);
-    crate::menu::build(controller);
-    let prefs = Preferences::load();
-    let tab = tab_index_from_name(&prefs.startup_tab);
-    set_default_string(settings::KEY_SELECTED_TAB, &format!("{}", tab));
-    let window = window::make_main_window(controller);
-    let surface = window::player_container();
-    let bounds: NSRect = msg_send![surface, bounds];
-    let player = Box::new(Player::new(surface, bounds));
-    *(*controller).get_mut_ivar::<usize>("_player") = Box::into_raw(player) as usize;
-    let _: id = msg_send![
-        class!(NSTimer),
-        scheduledTimerWithTimeInterval: 0.25f64,
-        target: controller,
-        selector: sel!(playerTick:),
-        userInfo: nil,
-        repeats: YES
-    ];
-    window::apply_appearance_to_all_windows();
-    window::refresh_main(controller);
-    window::set_status(&format!("Welcome — {}", window_title_hint(window)));
-    let running = NSRunningApplication::currentApplication(nil);
-    running.activateWithOptions_(NSApplicationActivateIgnoringOtherApps);
-}
-
+    unsafe {
+        let controller = controller_from(this);
+        crate::menu::build(controller);
+        let prefs = Preferences::load();
+        let tab = tab_index_from_name(&prefs.startup_tab);
+        set_default_string(settings::KEY_SELECTED_TAB, &format!("{}", tab));
+        let window = window::make_main_window(controller);
+        let surface = window::player_container();
+        let bounds: NSRect = msg_send![surface, bounds];
+        let player = Box::new(Player::new(surface, bounds));
+        *(*controller).get_mut_ivar::<usize>("_player") = Box::into_raw(player) as usize;
+        let _: id = msg_send![
+            class!(NSTimer),
+            scheduledTimerWithTimeInterval: 0.25f64
+            target: controller
+            selector: selector("playerTick:")
+            userInfo: nil
+            repeats: YES
+        ];
+        window::apply_appearance_to_all_windows();
+        window::refresh_main(controller);
+        window::set_status(&format!("Welcome — {}", window_title_hint(window)));
+        let running = NSRunningApplication::currentApplication(nil);
+        running.activateWithOptions_(NSApplicationActivateIgnoringOtherApps);
+    }
 }
 
 unsafe fn window_title_hint(_window: id) -> &'static str {
@@ -218,8 +218,10 @@ extern "C" fn play_selected(this: &Object, _cmd: Sel, _sender: id) {
         library.load_srt(&id, None);
         library.save();
         let title = library.display_title(&item);
-        let window: id = msg_send![NSApp(), keyWindow];
-        let _: () = msg_send![window, setTitle: ns(&title)];
+        let window = window::active_window();
+        if !window.is_null() {
+            let _: () = msg_send![window, setTitle: ns(&title)];
+        }
         window::set_status(&format!("Playing: {}", title));
     }
 }
@@ -471,7 +473,7 @@ extern "C" fn load_subtitles(this: &Object, _cmd: Sel, _sender: id) {
 
 extern "C" fn mini_player(this: &Object, _cmd: Sel, _sender: id) {
     unsafe {
-        let window: id = msg_send![NSApp(), keyWindow];
+        let window = window::active_window();
         if window.is_null() {
             return;
         }
@@ -493,7 +495,7 @@ extern "C" fn mini_player(this: &Object, _cmd: Sel, _sender: id) {
 
 extern "C" fn fullscreen(_this: &Object, _cmd: Sel, _sender: id) {
     unsafe {
-        let window: id = msg_send![NSApp(), keyWindow];
+        let window = window::active_window();
         if !window.is_null() {
             let _: () = msg_send![window, toggleFullScreen: nil];
         }
@@ -585,15 +587,20 @@ extern "C" fn show_about(_this: &Object, _cmd: Sel, _sender: id) {
     unsafe { window::show_about() }
 }
 
-extern "C" fn window_will_close(this: &Object, _cmd: Sel, sender: id) {
+extern "C" fn window_will_close(this: &Object, _cmd: Sel, notification: id) {
     unsafe {
-        let title: id = msg_send![sender, title];
+        // The delegate receives an NSNotification; the window is its `object`.
+        let closing: id = msg_send![notification, object];
+        if closing.is_null() {
+            return;
+        }
+        let title: id = msg_send![closing, title];
         if let Some(title) = string_from_ns(title) {
             if title == "Preferences" {
                 *(*controller_from(this)).get_mut_ivar::<id>("_settingsWindow") = nil;
             }
         }
-        window::window_will_close(sender);
+        window::window_will_close(closing);
     }
 }
 

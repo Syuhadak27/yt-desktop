@@ -33,6 +33,11 @@ unsafe fn item(
     it
 }
 
+/// Key-equivalent string for a function key (arrow keys are private-use chars).
+fn arrow_key(code: u32) -> String {
+    char::from_u32(code).map(String::from).unwrap_or_default()
+}
+
 /// Build the application menu. `target` is the Rust-backed controller object
 /// (also the app delegate), so it stays alive for the whole process.
 pub unsafe fn build(target: id) {
@@ -153,7 +158,7 @@ pub unsafe fn build(target: id) {
         "Next Video",
         selector("nextVideo:"),
         target,
-        "→",
+        &arrow_key(0xF703),
         CMD,
         true,
     );
@@ -162,7 +167,7 @@ pub unsafe fn build(target: id) {
         "Previous Video",
         selector("previousVideo:"),
         target,
-        "←",
+        &arrow_key(0xF702),
         CMD,
         true,
     );

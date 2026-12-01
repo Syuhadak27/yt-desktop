@@ -4,9 +4,16 @@
 //! pool supplied by `main` or by AppKit's event loop.
 
 use cocoa::base::{id, nil, NO, YES};
-use cocoa::foundation::{NSAutoreleasePool, NSString, NSUserDefaults};
-use objc::{msg_send, sel, sel_impl};
+use cocoa::foundation::{NSAutoreleasePool, NSString};
+use objc::runtime::BOOL;
+use objc::{class, msg_send, sel, sel_impl};
 use std::ffi::CStr;
+
+/// Shared `NSUserDefaults` instance. (The `cocoa` trait constructor returns
+/// `Self`, which cannot be inferred, so go through the runtime directly.)
+pub unsafe fn defaults() -> id {
+    msg_send![class!(NSUserDefaults), standardUserDefaults]
+}
 
 /// Autoreleased `NSString` from a Rust `&str`.
 pub unsafe fn ns(s: &str) -> id {
@@ -26,41 +33,42 @@ pub unsafe fn string_from_ns(value: id) -> Option<String> {
 }
 
 pub unsafe fn set_default_string(key: &str, value: &str) {
-    let defaults = NSUserDefaults::standardUserDefaults();
-    let _: () = msg_send![defaults, setObject: ns(value) forKey: ns(key)];
+    let store = defaults();
+    let _: () = msg_send![store, setObject: ns(value) forKey: ns(key)];
 }
 
 pub unsafe fn get_default_string(key: &str, fallback: &str) -> String {
-    let defaults = NSUserDefaults::standardUserDefaults();
-    let value: id = msg_send![defaults, objectForKey: ns(key)];
+    let store = defaults();
+    let value: id = msg_send![store, objectForKey: ns(key)];
     string_from_ns(value).unwrap_or_else(|| fallback.to_owned())
 }
 
 pub unsafe fn set_default_bool(key: &str, value: bool) {
-    NSUserDefaults::standardUserDefaults().setBool_forKey_(if value { YES } else { NO }, ns(key));
+    let _: () = msg_send![defaults(), setBool: if value { YES } else { NO } forKey: ns(key)];
 }
 
 pub unsafe fn get_default_bool(key: &str, fallback: bool) -> bool {
-    let defaults = NSUserDefaults::standardUserDefaults();
-    let value: id = msg_send![defaults, objectForKey: ns(key)];
+    let store = defaults();
+    let value: id = msg_send![store, objectForKey: ns(key)];
     if value.is_null() {
         return fallback;
     }
-    NSUserDefaults::standardUserDefaults().bool_forKey_(ns(key)) != NO
+    let state: BOOL = msg_send![defaults(), boolForKey: ns(key)];
+    state != NO
 }
 
 pub unsafe fn remove_default(key: &str) {
-    NSUserDefaults::standardUserDefaults().removeObject_forKey_(ns(key));
+    let _: () = msg_send![defaults(), removeObjectForKey: ns(key)];
 }
 
 pub unsafe fn set_default_float(key: &str, value: f32) {
-    let defaults = NSUserDefaults::standardUserDefaults();
-    let _: () = msg_send![defaults, setFloat: value forKey: ns(key)];
+    let store = defaults();
+    let _: () = msg_send![store, setFloat: value forKey: ns(key)];
 }
 
 pub unsafe fn get_default_float(key: &str, fallback: f32) -> f32 {
-    let defaults = NSUserDefaults::standardUserDefaults();
-    let value: f32 = msg_send![defaults, floatForKey: ns(key)];
+    let store = defaults();
+    let value: f32 = msg_send![store, floatForKey: ns(key)];
     if value == 0.0 {
         // An unset key and an explicit zero are indistinguishable here; frame
         // values are never legitimately zero in this app.
