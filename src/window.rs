@@ -240,7 +240,7 @@ pub unsafe fn apply_appearance_to_all_windows() {
     }
 }
 
-fn saved_frame() -> NSRect {
+pub unsafe fn saved_frame() -> NSRect {
     unsafe {
         if !Preferences::load().remember_frame {
             return NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(WIDTH, HEIGHT));

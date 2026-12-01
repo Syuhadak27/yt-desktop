@@ -391,7 +391,6 @@ impl Library {
             return;
         };
         let mut cues = Vec::new();
-        let mut index = 0;
         let blocks: Vec<&str> = text.trim().split("\n\n").collect();
         for block in blocks {
             let mut lines = block.lines();
@@ -407,8 +406,6 @@ impl Library {
                     }
                 }
             }
-            index += 1;
-            let _ = index;
         }
         self.active_data_mut().captions.insert(id.to_owned(), cues);
         self.save();

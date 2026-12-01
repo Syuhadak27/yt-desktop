@@ -7,7 +7,6 @@ use crate::util::{
     get_default_bool, get_default_string, ns, remove_default, set_default_bool, set_default_string,
 };
 use cocoa::base::{id, nil, NO, YES};
-use cocoa::foundation::NSAutoreleasePool;
 use objc::{class, msg_send, sel, sel_impl};
 
 pub const KEY_APPEARANCE: &str = "appearance";

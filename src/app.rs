@@ -79,7 +79,6 @@ extern "C" fn did_finish_launching(this: &Object, _cmd: Sel, _notification: id) 
     unsafe {
         let controller = controller_from(this);
         crate::menu::build(controller);
-        window::apply_appearance_to_all_windows();
         let prefs = Preferences::load();
         let tab = tab_index_from_name(&prefs.startup_tab);
         set_default_string(settings::KEY_SELECTED_TAB, &format!("{}", tab));
@@ -89,13 +88,14 @@ extern "C" fn did_finish_launching(this: &Object, _cmd: Sel, _notification: id) 
         let player = Box::new(Player::new(surface, bounds));
         *(*controller).get_mut_ivar::<usize>("_player") = Box::into_raw(player) as usize;
         let _: id = msg_send![
-            class!(NSTimer),
-            scheduledTimerWithTimeInterval: 0.25f64,
-            target: controller,
-            selector: selector("playerTick:"),
-            userInfo: nil,
+            class!(NSTimer)
+            scheduledTimerWithTimeInterval: 0.25f64
+            target: controller
+            selector: selector("playerTick:")
+            userInfo: nil
             repeats: YES
         ];
+        window::apply_appearance_to_all_windows();
         window::refresh_main(controller);
         window::set_status(&format!("Welcome — {}", window_title_hint(window)));
         let running = NSRunningApplication::currentApplication(nil);
@@ -206,6 +206,7 @@ extern "C" fn play_selected(this: &Object, _cmd: Sel, _sender: id) {
         if ptr.is_null() {
             return;
         }
+        (*ptr).attach_to(window::player_container());
         let ok = (*ptr).load(&item.path);
         if !ok {
             window::set_status("Could not open media file");
@@ -475,14 +476,15 @@ extern "C" fn mini_player(this: &Object, _cmd: Sel, _sender: id) {
         }
         let level: isize = msg_send![window, level];
         if level == 0 {
+            window::save_frame(window);
             let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(400.0, 300.0));
             let _: () = msg_send![window, setFrame: frame display: YES animate: YES];
             let _: () = msg_send![window, setLevel: 3isize];
             window::set_status("Mini player — press again to restore");
         } else {
             let _: () = msg_send![window, setLevel: 0isize];
-            let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(960.0, 680.0));
-            let _: () = msg_send![window, setFrame: frame display: YES animate: YES];
+            let _: () =
+                msg_send![window, setFrame: window::saved_frame() display: YES animate: YES];
             window::set_status("Window restored");
         }
     }

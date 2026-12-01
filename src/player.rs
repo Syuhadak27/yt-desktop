@@ -95,6 +95,21 @@ impl Player {
         }
     }
 
+    /// Move the video layer and subtitle overlay into another window's surface.
+    pub unsafe fn attach_to(&mut self, container: id) {
+        if container.is_null() || container == self.container {
+            return;
+        }
+        let bounds: NSRect = msg_send![container, bounds];
+        let _: () = msg_send![self.layer, setFrame: bounds];
+        let _: () = msg_send![self.layer, removeFromSuperlayer];
+        let root: id = msg_send![container, layer];
+        let _: () = msg_send![root, addSublayer: self.layer];
+        let _: () = msg_send![self.subtitle_label, removeFromSuperview];
+        container.addSubview_(self.subtitle_label);
+        self.container = container;
+    }
+
     pub unsafe fn load(&mut self, path: &str) -> bool {
         let url: id = msg_send![class!(NSURL), fileURLWithPath: ns_string(path)];
         let item: id = msg_send![class!(AVPlayerItem), playerItemWithURL: url];
@@ -170,8 +185,8 @@ impl Player {
 
 fn ns_string(s: &str) -> id {
     unsafe {
-        let s: id = msg_send![class!(NSString), alloc];
-        let s: id = msg_send![s, initWithBytes: s.as_ptr() length: s.len() encoding: 4usize];
-        s.autorelease()
+        let ns: id = msg_send![class!(NSString), alloc];
+        let ns: id = msg_send![ns, initWithBytes: s.as_ptr() length: s.len() encoding: 4usize];
+        ns.autorelease()
     }
 }
