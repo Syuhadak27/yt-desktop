@@ -76,31 +76,32 @@ unsafe fn choose_file() -> Option<String> {
 }
 
 extern "C" fn did_finish_launching(this: &Object, _cmd: Sel, _notification: id) {
-    unsafe {
-        let controller = controller_from(this);
-        crate::menu::build(controller);
-        let prefs = Preferences::load();
-        let tab = tab_index_from_name(&prefs.startup_tab);
-        set_default_string(settings::KEY_SELECTED_TAB, &format!("{}", tab));
-        let window = window::make_main_window(controller);
-        let surface = window::player_container();
-        let bounds: NSRect = msg_send![surface, bounds];
-        let player = Box::new(Player::new(surface, bounds));
-        *(*controller).get_mut_ivar::<usize>("_player") = Box::into_raw(player) as usize;
-        let _: id = msg_send![
-            class!(NSTimer)
-            scheduledTimerWithTimeInterval: 0.25f64
-            target: controller
-            selector: selector("playerTick:")
-            userInfo: nil
-            repeats: YES
-        ];
-        window::apply_appearance_to_all_windows();
-        window::refresh_main(controller);
-        window::set_status(&format!("Welcome — {}", window_title_hint(window)));
-        let running = NSRunningApplication::currentApplication(nil);
-        running.activateWithOptions_(NSApplicationActivateIgnoringOtherApps);
-    }
+unsafe {
+    let controller = controller_from(this);
+    crate::menu::build(controller);
+    let prefs = Preferences::load();
+    let tab = tab_index_from_name(&prefs.startup_tab);
+    set_default_string(settings::KEY_SELECTED_TAB, &format!("{}", tab));
+    let window = window::make_main_window(controller);
+    let surface = window::player_container();
+    let bounds: NSRect = msg_send![surface, bounds];
+    let player = Box::new(Player::new(surface, bounds));
+    *(*controller).get_mut_ivar::<usize>("_player") = Box::into_raw(player) as usize;
+    let _: id = msg_send![
+        class!(NSTimer),
+        scheduledTimerWithTimeInterval: 0.25f64,
+        target: controller,
+        selector: sel!(playerTick:),
+        userInfo: nil,
+        repeats: YES
+    ];
+    window::apply_appearance_to_all_windows();
+    window::refresh_main(controller);
+    window::set_status(&format!("Welcome — {}", window_title_hint(window)));
+    let running = NSRunningApplication::currentApplication(nil);
+    running.activateWithOptions_(NSApplicationActivateIgnoringOtherApps);
+}
+
 }
 
 unsafe fn window_title_hint(_window: id) -> &'static str {
