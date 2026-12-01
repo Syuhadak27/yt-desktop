@@ -4,3 +4,5 @@
 
 # Reference source tree is intentionally NOT part of this repository.
 /refrensi/
+
+*.zip
