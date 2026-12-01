@@ -11,6 +11,8 @@ authors = ["SyTube Desktop contributors"]
 [dependencies]
 cocoa = "0.26"
 objc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [profile.release]
 opt-level = 2

@@ -4,7 +4,9 @@
 //! autorelease pool that stays alive for the whole event loop.
 
 mod app;
+mod library;
 mod menu;
+mod player;
 mod settings;
 mod updater;
 mod util;

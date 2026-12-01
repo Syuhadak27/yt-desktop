@@ -5,9 +5,11 @@ reference app in [`refrensi/`](refrensi/). The application is written in Rust
 against AppKit (no Electron, no embedded browser or JS engine) and shipped as
 one universal binary (x86_64 + arm64) built by GitHub Actions.
 
-> **Status:** the mandatory *basic desktop features* are implemented.
-> YouTube-specific features and **updates from GitHub Releases are Coming
-> Soon** — see [Feature status](#feature-status).
+> **Status:** all desktop features are implemented, including a persistent
+> local library, multiple profiles, playlists, watch history, queue, offline
+> media, AVFoundation playback (speed/volume/seek/subtitles/mini player),
+> SponsorBlock segments, DeArrow titles and dislike counts. **Only the
+> GitHub Releases updater is Coming Soon** — see [Feature status](#feature-status).
 
 ## Build locally (macOS)
 
@@ -43,10 +45,16 @@ a later step.
 | Area | Status |
 |---|---|
 | Desktop shell, menus, About, Preferences, shortcuts | ✅ Implemented |
-| Update from GitHub Release | ⏳ **Coming soon** (menu item and Preferences row disabled; no network calls) |
-| Account sign-in, Home/Subscriptions/History/Playlists feeds | ⏳ Coming soon |
-| Playback, offline saves, PiP, casting, subtitles, chapters | ⏳ Coming soon |
-| SponsorBlock / DeArrow / Return YouTube Dislike | ⏳ Preferences stored; enforcement comes with the media layer |
+| Profiles, Home / Subscriptions / History / Playlists / Watch later / Search | ✅ Implemented over a local library (`src/library.rs`) |
+| Media library, playlists, queue, offline copies, notes/comments | ✅ Implemented, JSON persisted in Application Support |
+| Playback: play/pause, seek, 0.5x–2x, volume, fullscreen, mini player | ✅ Implemented with AVFoundation (`src/player.rs`) |
+| Subtitles (.srt), chapters, SponsorBlock segments, DeArrow titles, dislikes | ✅ Implemented as local media data |
+| Update from GitHub Release | ⏳ **Coming soon** (menu item and UI row disabled; no network calls) |
+
+The desktop build keeps the reference app's information model locally: account
+sign-in is represented by switchable profiles, online feeds by the local
+library tabs, and the enhancement services by editable per-video data. There
+is no YouTube network backend in this build.
 
 The updater placeholder is in [`src/updater.rs`](src/updater.rs); it documents
 the intended GitHub Releases flow (latest-release API → version comparison →

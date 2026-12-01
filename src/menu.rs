@@ -132,6 +132,42 @@ pub unsafe fn build(target: id) {
     );
     item(
         file_menu,
+        "Import Video…",
+        selector("addVideo:"),
+        target,
+        "o",
+        CMD,
+        true,
+    );
+    item(
+        file_menu,
+        "Play",
+        selector("playSelected:"),
+        target,
+        "\r",
+        CMD,
+        true,
+    );
+    item(
+        file_menu,
+        "Next Video",
+        selector("nextVideo:"),
+        target,
+        "→",
+        CMD,
+        true,
+    );
+    item(
+        file_menu,
+        "Previous Video",
+        selector("previousVideo:"),
+        target,
+        "←",
+        CMD,
+        true,
+    );
+    item(
+        file_menu,
         "Close Window",
         selector("performClose:"),
         nil,
@@ -188,7 +224,58 @@ pub unsafe fn build(target: id) {
         CMD | SHIFT,
         true,
     );
+    item(
+        view_menu,
+        "Mini Player",
+        selector("miniPlayer:"),
+        target,
+        "p",
+        CMD | SHIFT,
+        true,
+    );
+    item(
+        view_menu,
+        "Toggle Full Screen",
+        selector("fullscreen:"),
+        target,
+        "f",
+        CMD | OPTION,
+        true,
+    );
+    item(
+        view_menu,
+        "Search Library…",
+        selector("searchLibrary:"),
+        target,
+        "f",
+        CMD,
+        true,
+    );
     view_item.setSubmenu_(view_menu);
+
+    // --- Profile menu ------------------------------------------------------
+    let profile_item = NSMenuItem::new(nil).autorelease();
+    menubar.addItem_(profile_item);
+    let profile_menu = NSMenu::new(nil).autorelease();
+    item(
+        profile_menu,
+        "Switch / Create Profile…",
+        selector("switchProfile:"),
+        target,
+        "",
+        0,
+        true,
+    );
+    item(
+        profile_menu,
+        "Watch Later",
+        selector("watchLater:"),
+        target,
+        "",
+        0,
+        true,
+    );
+    profile_item.setSubmenu_(profile_menu);
 
     // --- Window menu ------------------------------------------------------
     let window_item = NSMenuItem::new(nil).autorelease();
