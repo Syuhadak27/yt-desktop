@@ -1,0 +1,6 @@
+/target/
+/build/
+*.DS_Store
+
+# Reference source tree is intentionally NOT part of this repository.
+/refrensi/

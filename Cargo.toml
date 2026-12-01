@@ -1,0 +1,20 @@
+[package]
+name = "sytube-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "Native macOS desktop shell for SyTube"
+license = "MIT"
+authors = ["SyTube Desktop contributors"]
+
+# This crate targets macOS only (AppKit). The GitHub Actions workflow builds
+# both apple-darwin architectures and merges them into one universal binary.
+[dependencies]
+cocoa = "0.26"
+objc = "0.2"
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
